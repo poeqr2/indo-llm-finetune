@@ -1,0 +1,41 @@
+# ROCm Dockerfile for IndoLLM-Finetune
+# Optimized for AMD Instinct MI300X
+
+FROM rocm/rocm-terminal:6.0
+
+# Set environment
+ENV DEBIAN_FRONTEND=noninteractive
+ENV ROCM_PATH=/opt/rocm
+ENV HSA_OVERRIDE_GFX_VERSION=11.0.0
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    python3.10 \
+    python3-pip \
+    python3.10-dev \
+    git \
+    wget \
+    curl \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Upgrade pip
+RUN python3 -m pip install --upgrade pip
+
+# Install Python dependencies
+COPY pyproject.toml .
+RUN pip install -e ".[rocm]" || pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/rocm6.0
+
+# Copy project
+COPY . /app
+WORKDIR /app
+
+# Install package
+RUN pip install -e .
+
+# Set ROCm environment
+ENV HIP_VISIBLE_DEVICES=0
+ENV PYTORCH_HIP_ALLOC_CONF=expandable_segments:True
+
+# Default command
+CMD ["python3", "scripts/finetune.py", "--help"]
